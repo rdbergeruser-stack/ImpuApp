@@ -28,7 +28,9 @@
   "expo": {
     "install": {
       "exclude": [
-        "expo"
+        "expo",
+        "expo-asset",
+        "expo-build-properties"
       ]
     },
     "doctor": {
