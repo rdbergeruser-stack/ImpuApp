@@ -1,12 +1,12 @@
 {
   "name": "impulso_expo",
-  "version": "1.0.18",
+  "version": "1.0.19",
   "main": "index.js",
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
     "expo": "~57.0.32",
     "expo-asset": "~57.0.21",
-    "expo-av": "^16.0.8",
+    "expo-audio": "~57.0.5",
     "expo-build-properties": "~57.0.23",
     "expo-haptics": "~57.0.3",
     "expo-keep-awake": "~57.0.2",
@@ -32,13 +32,6 @@
         "expo-asset",
         "expo-build-properties"
       ]
-    },
-    "doctor": {
-      "reactNativeDirectoryCheck": {
-        "exclude": [
-          "expo-av"
-        ]
-      }
     }
   },
   "devDependencies": {

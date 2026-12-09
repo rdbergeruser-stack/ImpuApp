@@ -5,7 +5,7 @@ import { WebView } from 'react-native-webview';
 import { useKeepAwake } from 'expo-keep-awake';
 import * as Haptics from 'expo-haptics';
 import * as Speech from 'expo-speech';
-import { Audio, InterruptionModeAndroid, InterruptionModeIOS } from 'expo-av';
+import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { APP_HTML } from './appHtml.js';
 
@@ -24,40 +24,41 @@ export default function App() {
   const duckTimeoutRef = useRef(null);
   const isDuckingRef = useRef(false);
 
-  // Modo de audio con Ducking activo: baja el volumen de Spotify/música mientras Sofia o Mateo hablan
+  // Modo de audio con Ducking activo (expo-audio SDK 57): baja el volumen de Spotify/música mientras Sofia o Mateo hablan
   useEffect(() => {
-    let soundObj = null;
+    let playerObj = null;
     async function initAudioMode() {
       try {
-        await Audio.setAudioModeAsync({
-          allowsRecordingIOS: false,
-          staysActiveInBackground: true,
-          playsInSilentModeIOS: true,
-          shouldDuckAndroid: true,
-          interruptionModeAndroid: InterruptionModeAndroid.DuckOthers,
-          interruptionModeIOS: InterruptionModeIOS.DuckOthers,
-          playThroughEarpieceAndroid: false,
+        await setAudioModeAsync({
+          playsInSilentMode: true,
+          interruptionMode: 'mixWithOthers',
+          allowsRecording: false,
+          shouldPlayInBackground: false,
+          shouldRouteThroughEarpiece: false,
         });
 
         try {
-          const { sound } = await Audio.Sound.createAsync(
-            require('./assets/silence.wav'),
-            { shouldPlay: false, isLooping: true, volume: 0.05 }
-          );
-          soundObj = sound;
-          duckSoundRef.current = sound;
+          const player = createAudioPlayer(require('./assets/silence.wav'));
+          player.loop = true;
+          player.volume = 0.05;
+          playerObj = player;
+          duckSoundRef.current = player;
         } catch (soundErr) {
-          console.warn('Audio.Sound init notice:', soundErr);
+          console.warn('expo-audio player init notice:', soundErr);
         }
       } catch (err) {
-        console.warn('Audio.setAudioModeAsync error:', err);
+        console.warn('setAudioModeAsync error:', err);
       }
     }
     initAudioMode();
 
     return () => {
-      if (soundObj) {
-        soundObj.unloadAsync().catch(() => {});
+      if (duckTimeoutRef.current) {
+        clearTimeout(duckTimeoutRef.current);
+      }
+      if (playerObj) {
+        try { playerObj.pause(); } catch (e) {}
+        try { playerObj.remove(); } catch (e) {}
       }
     };
   }, []);
@@ -70,7 +71,14 @@ export default function App() {
       }
       if (duckSoundRef.current && !isDuckingRef.current) {
         isDuckingRef.current = true;
-        await duckSoundRef.current.playAsync();
+        await setAudioModeAsync({
+          playsInSilentMode: true,
+          interruptionMode: 'duckOthers',
+          allowsRecording: false,
+          shouldPlayInBackground: false,
+          shouldRouteThroughEarpiece: false,
+        });
+        duckSoundRef.current.play();
       }
     } catch (e) {}
   };
@@ -83,7 +91,14 @@ export default function App() {
       try {
         if (duckSoundRef.current && isDuckingRef.current) {
           isDuckingRef.current = false;
-          await duckSoundRef.current.pauseAsync();
+          duckSoundRef.current.pause();
+          await setAudioModeAsync({
+            playsInSilentMode: true,
+            interruptionMode: 'mixWithOthers',
+            allowsRecording: false,
+            shouldPlayInBackground: false,
+            shouldRouteThroughEarpiece: false,
+          });
         }
       } catch (e) {}
     }, delayMs);
