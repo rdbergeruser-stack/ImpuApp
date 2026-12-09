@@ -25,6 +25,17 @@ export function renderTabataLive(container, navigate, params = {}) {
     steps.push({ type: 'prep', name: 'PREPARACIÓN', exerciseName: firstEx, duration: config.prep, cycle: 0, set: 1 });
   }
 
+  // Entrada en calor: una sola vez al inicio (después de preparación, antes de los ciclos del Tabata)
+  if (config.warmupEnabled && config.warmupMinutes > 0) {
+    steps.push({
+      type: 'warmup',
+      name: 'ENTRADA EN CALOR',
+      duration: Math.round(config.warmupMinutes * 60),
+      cycle: 0,
+      set: 1
+    });
+  }
+
   for (let s = 1; s <= config.sets; s++) {
     for (let c = 1; c <= config.cycles; c++) {
       const exName = exerciseList ? exerciseList[(c - 1) % exerciseList.length] : (config.workName || 'INTERVALO DE TRABAJO');
@@ -91,8 +102,18 @@ export function renderTabataLive(container, navigate, params = {}) {
 
   function announceStep(step) {
     if (step.type === 'prep') {
-      const firstWork = steps.find(s => s.type === 'work');
-      audio.speak('Preparación. Primer ejercicio: ' + (firstWork ? firstWork.name : 'comenzar'));
+      const nextStep = steps[currentStepIdx + 1];
+      if (nextStep && nextStep.type === 'warmup') {
+        audio.speak('Preparación. Comenzamos con la entrada en calor.');
+      } else {
+        const firstWork = steps.find(s => s.type === 'work');
+        audio.speak('Preparación. Primer ejercicio: ' + (firstWork ? firstWork.name : 'comenzar'));
+      }
+    } else if (step.type === 'warmup') {
+      const mins = Math.round(step.duration / 60);
+      audio.playGo();
+      audio.speak(`Entrada en calor. ${mins} ${mins === 1 ? 'minuto' : 'minutos'}.`);
+      hapticPhaseChange();
     } else if (step.type === 'work') {
       audio.playGo();
       audio.speak(`¡A trabajar! ${step.name}`);
@@ -120,10 +141,10 @@ export function renderTabataLive(container, navigate, params = {}) {
     updateUI();
 
     const currentStep = steps[currentStepIdx];
-    const isRestBetween = currentStep && currentStep.type === 'restBetween';
+    const isLongCountdown = currentStep && (currentStep.type === 'restBetween' || currentStep.type === 'warmup');
 
-    if (isRestBetween) {
-      // Entre serie y serie de Tabata: cuenta regresiva desde los 10 segundos para dar tiempo a prepararse
+    if (isLongCountdown) {
+      // Entre serie y serie de Tabata o al cierre de la entrada en calor: cuenta regresiva desde los 10 segundos
       if (remainingInStep === 11) {
         audio.prewarm();
       } else if (remainingInStep <= 10 && remainingInStep >= 1) {
@@ -316,7 +337,16 @@ export function renderTabataLive(container, navigate, params = {}) {
           badgeBg: 'bg-[#ffa276]/20 border-[#ffa276] text-[#ffa276]',
           meterStroke: '#ffa276',
           titleColor: 'text-[#ffa276]',
-          glow: 'glow-tertiary'
+          glow: 'glow-tertiary',
+          label: 'PREPARACIÓN'
+        };
+      case 'warmup':
+        return {
+          badgeBg: 'bg-amber-400/20 border-amber-400 text-amber-300',
+          meterStroke: '#fbbf24',
+          titleColor: 'text-amber-300',
+          glow: 'glow-tertiary',
+          label: 'ENTRADA EN CALOR'
         };
       case 'rest':
       case 'restBetween':
@@ -407,7 +437,7 @@ export function renderTabataLive(container, navigate, params = {}) {
             <div id="ui-phase-badge" class="inline-flex items-center gap-1.5 px-4 py-1 rounded-full border ${style.badgeBg} mb-2 shadow-sm">
               <span class="w-2 h-2 rounded-full bg-current animate-pulse"></span>
               <span id="ui-phase-text" class="text-[11px] font-black tracking-widest uppercase font-headline">
-                ${step.type.toUpperCase()}
+                ${style.label || step.type.toUpperCase()}
               </span>
             </div>
 
@@ -431,11 +461,11 @@ export function renderTabataLive(container, navigate, params = {}) {
             </svg>
 
             <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span id="ui-seconds" class="font-headline text-[76px] font-black text-primary tracking-tighter leading-none tabular-nums drop-shadow-md">
-                ${remainingInStep}
+              <span id="ui-seconds" class="font-headline ${step.type === 'warmup' ? 'text-[56px]' : 'text-[76px]'} font-black text-primary tracking-tighter leading-none tabular-nums drop-shadow-md">
+                ${step.type === 'warmup' ? formatTime(remainingInStep) : remainingInStep}
               </span>
-              <span class="text-on-surface-variant text-[11px] font-bold tracking-widest uppercase mt-1">
-                SEGUNDOS
+              <span id="ui-seconds-unit" class="text-on-surface-variant text-[11px] font-bold tracking-widest uppercase mt-1">
+                ${step.type === 'warmup' ? 'MIN : SEG' : 'SEGUNDOS'}
               </span>
             </div>
           </section>
@@ -447,7 +477,7 @@ export function renderTabataLive(container, navigate, params = {}) {
                 <span class="material-symbols-outlined text-primary-container text-lg">fast_forward</span>
                 <span class="text-on-surface-variant font-bold uppercase tracking-wider">SIGUIENTE:</span>
                 <span id="ui-next-step" class="text-primary font-black uppercase">
-                  ${nextStep ? `${nextStep.name} (${nextStep.duration}s)` : 'FINALIZAR ENTRENAMIENTO'}
+                  ${nextStep ? `${nextStep.name} (${nextStep.type === 'warmup' ? `${Math.round(nextStep.duration / 60)} min` : `${nextStep.duration}s`})` : 'FINALIZAR ENTRENAMIENTO'}
                 </span>
               </div>
             </div>
@@ -490,8 +520,15 @@ export function renderTabataLive(container, navigate, params = {}) {
     const nextStep = steps[currentStepIdx + 1] || null;
     const style = getStepStyle(step.type);
 
+    const isWarmup = step.type === 'warmup';
     const secElem = document.getElementById('ui-seconds');
-    if (secElem) secElem.textContent = remainingInStep;
+    if (secElem) {
+      secElem.textContent = isWarmup ? formatTime(remainingInStep) : remainingInStep;
+      secElem.className = `font-headline ${isWarmup ? 'text-[56px]' : 'text-[76px]'} font-black text-primary tracking-tighter leading-none tabular-nums drop-shadow-md`;
+    }
+
+    const secUnitElem = document.getElementById('ui-seconds-unit');
+    if (secUnitElem) secUnitElem.textContent = isWarmup ? 'MIN : SEG' : 'SEGUNDOS';
 
     const totalRemElem = document.getElementById('ui-total-rem');
     if (totalRemElem) totalRemElem.textContent = formatTime(getRemainingTotal());
@@ -508,7 +545,7 @@ export function renderTabataLive(container, navigate, params = {}) {
     }
 
     const phaseText = document.getElementById('ui-phase-text');
-    if (phaseText) phaseText.textContent = step.type.toUpperCase();
+    if (phaseText) phaseText.textContent = style.label || step.type.toUpperCase();
 
     const exName = document.getElementById('ui-exercise-name');
     if (exName) {
@@ -518,7 +555,8 @@ export function renderTabataLive(container, navigate, params = {}) {
 
     const nextElem = document.getElementById('ui-next-step');
     if (nextElem) {
-      nextElem.textContent = nextStep ? `${nextStep.name} (${nextStep.duration}s)` : (params.gymReturn ? 'CONTINUAR RUTINA DE GIMNASIO' : 'FINALIZAR ENTRENAMIENTO');
+      const nextDurText = nextStep ? (nextStep.type === 'warmup' ? `${Math.round(nextStep.duration / 60)} min` : `${nextStep.duration}s`) : '';
+      nextElem.textContent = nextStep ? `${nextStep.name} (${nextDurText})` : (params.gymReturn ? 'CONTINUAR RUTINA DE GIMNASIO' : 'FINALIZAR ENTRENAMIENTO');
     }
 
     const circle = document.getElementById('ui-progress-circle');

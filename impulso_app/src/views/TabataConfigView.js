@@ -38,6 +38,8 @@ export function renderTabataConfig(container, navigate, params = {}) {
       title: 'Nueva Rutina Tabata',
       description: 'Rutina personalizada de intervalos HIIT',
       prep: 10,
+      warmupEnabled: false,
+      warmupMinutes: 5,
       work: 20,
       rest: 10,
       cycles: 8,
@@ -74,6 +76,14 @@ export function renderTabataConfig(container, navigate, params = {}) {
     config.exercises.push(DEFAULT_EXERCISE_BANK[nextIdx % DEFAULT_EXERCISE_BANK.length]);
   }
 
+  // Asegurar propiedades de entrada en calor (compatible con rutinas existentes)
+  if (typeof config.warmupEnabled !== 'boolean') {
+    config.warmupEnabled = false;
+  }
+  if (typeof config.warmupMinutes !== 'number' || config.warmupMinutes < 1) {
+    config.warmupMinutes = 5;
+  }
+
   // Estado del modal de selección de ejercicio
   let modalActive = false;
   let editingCycleIndex = 0;
@@ -82,7 +92,8 @@ export function renderTabataConfig(container, navigate, params = {}) {
     const cycleTime = config.work + config.rest;
     const seriesTime = cycleTime * config.cycles;
     const totalRestBetween = Math.max(0, config.sets - 1) * config.restBetweenSets;
-    return config.prep + (seriesTime * config.sets) + totalRestBetween + config.cooldown;
+    const warmupSecs = config.warmupEnabled ? (config.warmupMinutes * 60) : 0;
+    return config.prep + warmupSecs + (seriesTime * config.sets) + totalRestBetween + config.cooldown;
   }
 
   function saveRoutine() {
@@ -177,6 +188,35 @@ export function renderTabataConfig(container, navigate, params = {}) {
             <h3 class="text-xs font-headline font-black uppercase tracking-wider text-on-surface-variant px-1">
               PARÁMETROS DE INTERVALOS
             </h3>
+
+            <!-- Entrada en Calor (Warmup Switch + Minutos) -->
+            <div class="bg-surface-container rounded-2xl p-3.5 border ${config.warmupEnabled ? 'border-amber-400/70' : 'border-outline-variant'} flex flex-col gap-3 transition-colors">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-3">
+                  <div class="w-10 h-10 rounded-xl ${config.warmupEnabled ? 'bg-amber-400/20 border-amber-400/60 text-amber-400' : 'bg-surface-container-high border-outline-variant text-on-surface-variant'} border flex items-center justify-center transition-colors">
+                    <span class="material-symbols-outlined text-[22px]">local_fire_department</span>
+                  </div>
+                  <div>
+                    <span class="font-headline text-sm font-black uppercase ${config.warmupEnabled ? 'text-amber-300' : 'text-on-surface'} block">ENTRADA EN CALOR</span>
+                    <span class="text-[11px] text-on-surface-variant font-medium">Una sola vez al inicio (no se repite)</span>
+                  </div>
+                </div>
+                <button id="toggle-warmup" type="button" role="switch" aria-checked="${config.warmupEnabled ? 'true' : 'false'}" class="relative w-12 h-7 rounded-full transition-colors shrink-0 ${config.warmupEnabled ? 'bg-amber-400' : 'bg-surface-container-high border border-outline-variant'} active:scale-95">
+                  <span class="block w-5 h-5 rounded-full bg-white shadow-md transform transition-transform ${config.warmupEnabled ? 'translate-x-6' : 'translate-x-1'}"></span>
+                </button>
+              </div>
+
+              ${config.warmupEnabled ? `
+                <div class="flex items-center justify-between pt-2.5 border-t border-outline-variant/30">
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-amber-300">Duración (minutos)</span>
+                  <div class="flex items-center gap-2">
+                    <button data-action="dec" data-param="warmupMinutes" class="w-10 h-10 rounded-xl bg-surface-container-high border border-outline-variant text-on-surface font-headline text-lg font-black active:scale-95 flex items-center justify-center">-</button>
+                    <span id="val-warmupMinutes" class="w-16 text-center font-headline text-lg font-black text-amber-300 tabular-nums">${config.warmupMinutes} min</span>
+                    <button data-action="inc" data-param="warmupMinutes" class="w-10 h-10 rounded-xl bg-surface-container-high border border-outline-variant text-on-surface font-headline text-lg font-black active:scale-95 flex items-center justify-center">+</button>
+                  </div>
+                </div>
+              ` : ''}
+            </div>
 
             <!-- Preparación -->
             <div class="bg-surface-container rounded-2xl p-3.5 border border-outline-variant flex items-center justify-between">
@@ -447,6 +487,16 @@ export function renderTabataConfig(container, navigate, params = {}) {
       if (elSets) elSets.textContent = config.sets;
     };
 
+    // Toggle Entrada en calor (Warmup)
+    document.getElementById('toggle-warmup')?.addEventListener('click', () => {
+      hapticTap();
+      config.warmupEnabled = !config.warmupEnabled;
+      if (config.warmupEnabled && (!config.warmupMinutes || config.warmupMinutes < 1)) {
+        config.warmupMinutes = 5;
+      }
+      render();
+    });
+
     // Steppers (+ / -) - In-place DOM updates prevent scroll jumps
     container.querySelectorAll('button[data-action]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -455,6 +505,14 @@ export function renderTabataConfig(container, navigate, params = {}) {
         const param = btn.getAttribute('data-param');
         const step = (param === 'work' || param === 'rest' || param === 'cooldown' || param === 'restBetweenSets') ? 5 : 1;
         const delta = action === 'inc' ? step : -step;
+
+        if (param === 'warmupMinutes') {
+          config.warmupMinutes = Math.max(1, Math.min(60, (config.warmupMinutes || 5) + delta));
+          const el = document.getElementById('val-warmupMinutes');
+          if (el) el.textContent = `${config.warmupMinutes} min`;
+          updateSummaryBento();
+          return;
+        }
 
         if (param === 'prep') {
           config.prep = Math.max(0, Math.min(120, config.prep + delta));

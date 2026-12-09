@@ -129,17 +129,24 @@ export function renderRoutinesHub(container, navigate, params = {}) {
             <!-- TAB 2: RUTINAS TABATA (mis_rutinas_tabata_gym from Stitch) -->
             <div class="flex flex-col gap-3.5 animate-fade-in">
               ${tabataPresets.map(p => {
-                const totalSecs = p.prep + ((p.work + p.rest) * p.cycles * p.sets) + (p.cooldown || 0);
+                const warmupSecs = p.warmupEnabled && p.warmupMinutes > 0 ? p.warmupMinutes * 60 : 0;
+                const totalRestBetween = Math.max(0, (p.sets || 1) - 1) * (p.restBetweenSets || 0);
+                const totalSecs = p.prep + warmupSecs + ((p.work + p.rest) * p.cycles * p.sets) + totalRestBetween + (p.cooldown || 0);
                 return `
                   <article class="bg-surface-container rounded-2xl border border-outline-variant hover:border-primary-container/60 p-4 transition-all duration-200 flex flex-col gap-3 shadow-md group">
                     <div class="flex items-center justify-between">
-                      <div class="flex items-center gap-2">
+                      <div class="flex items-center gap-1.5 flex-wrap">
                         <span class="px-2.5 py-0.5 rounded-full bg-surface-bright border border-outline-variant text-primary-container text-[10px] font-headline font-black tracking-widest uppercase">
                           ${p.work}s TRABAJO / ${p.rest}s DESC.
                         </span>
                         <span class="px-2 py-0.5 rounded bg-surface-container-high border border-outline-variant text-on-surface-variant text-[10px] font-headline font-bold uppercase">
                           ${p.cycles} RONDAS
                         </span>
+                        ${warmupSecs > 0 ? `
+                          <span class="px-2 py-0.5 rounded bg-amber-400/15 border border-amber-400/40 text-amber-300 text-[10px] font-headline font-bold uppercase">
+                            🔥 ${p.warmupMinutes}m CALOR
+                          </span>
+                        ` : ''}
                       </div>
 
                       <div class="flex items-center gap-1">
