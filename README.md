@@ -21,6 +21,10 @@
   <a href="https://github.com/rdbergeruser-stack/ImpuApp/releases/download/v1.0.19/impuapp-v1.0.19.apk">
     <img src="https://img.shields.io/badge/📲_DESCARGAR_APK-impuapp--v1.0.19.apk-00ff66?style=for-the-badge&logo=android&logoColor=black" alt="Descargar impuapp-v1.0.19.apk" />
   </a>
+  &nbsp;
+  <a href="https://apkpure.com/p/com.rdberger.impuapp">
+    <img src="https://img.shields.io/badge/DISPONIBLE_EN-APKPure-24cd77?style=for-the-badge&logo=android&logoColor=white" alt="Descargar ImpuApp en APKPure" />
+  </a>
 </p>
 
 ---
