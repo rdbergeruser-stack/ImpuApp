@@ -9,13 +9,124 @@ import { showConfirmModal } from '../utils/modal.js';
 export function renderHistory(container, navigate) {
   let history = storage.getHistory();
   let filterType = 'TODOS';
+  const now = new Date();
+  let calYear = now.getFullYear();
+  let calMonth = now.getMonth(); // 0-11
+  let selectedDateKey = null; // 'YYYY-MM-DD' or null
+
+  const MONTH_NAMES = [
+    'ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO',
+    'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'
+  ];
+
+  function toLocalDateKey(isoOrDate) {
+    const d = isoOrDate instanceof Date ? isoOrDate : new Date(isoOrDate);
+    if (isNaN(d.getTime())) return null;
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function buildWorkoutDayMap() {
+    const map = {};
+    history.forEach(h => {
+      const k = toLocalDateKey(h.date);
+      if (k) {
+        map[k] = (map[k] || 0) + 1;
+      }
+    });
+    return map;
+  }
+
+  function renderCalendar(dayMap) {
+    const firstDay = new Date(calYear, calMonth, 1);
+    const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+    // Monday-first offset: Sun(0)->6, Mon(1)->0, ..., Sat(6)->5
+    const startOffset = (firstDay.getDay() + 6) % 7;
+    const todayKey = toLocalDateKey(new Date());
+
+    let trainedDaysInMonth = 0;
+    const cells = [];
+    for (let i = 0; i < startOffset; i++) {
+      cells.push('<div class="h-8"></div>');
+    }
+    for (let day = 1; day <= daysInMonth; day++) {
+      const key = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      const count = dayMap[key] || 0;
+      if (count > 0) trainedDaysInMonth++;
+      const isToday = key === todayKey;
+      const isSelected = key === selectedDateKey;
+
+      let cellCls = 'text-on-surface-variant/70 bg-surface-container-low/50 border-transparent';
+      if (isSelected) {
+        cellCls = 'bg-primary-container text-on-primary font-black border-primary-container shadow-md';
+      } else if (count > 0) {
+        cellCls = 'bg-primary-container/20 text-primary-container font-black border-primary-container/60';
+      } else if (isToday) {
+        cellCls = 'bg-surface-container-high text-white font-bold border-outline-variant';
+      }
+
+      cells.push(`
+        <button data-cal-day="${key}" class="btn-cal-day relative h-8 rounded-lg border text-[11px] font-headline flex items-center justify-center transition-all active:scale-90 ${cellCls}">
+          <span>${day}</span>
+          ${count > 0 && !isSelected ? `<span class="absolute bottom-0.5 w-1 h-1 rounded-full bg-primary-container"></span>` : ''}
+          ${isToday && !isSelected && count === 0 ? `<span class="absolute bottom-0.5 w-1 h-1 rounded-full bg-white/70"></span>` : ''}
+        </button>
+      `);
+    }
+
+    return `
+      <section class="bg-surface-container rounded-2xl p-3.5 border border-outline-variant shadow-sm flex flex-col gap-2.5 shrink-0">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-primary-container text-base">calendar_month</span>
+            <span class="font-headline text-xs font-black text-white tracking-wider uppercase">${MONTH_NAMES[calMonth]} ${calYear}</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="px-2 py-0.5 rounded-full bg-primary-container/15 border border-primary-container/40 text-[9px] font-headline font-black text-primary-container uppercase">
+              ${trainedDaysInMonth} ${trainedDaysInMonth === 1 ? 'día' : 'días'}
+            </span>
+            <button id="btn-cal-prev" class="w-7 h-7 rounded-lg bg-surface-container-high border border-outline-variant flex items-center justify-center text-on-surface active:scale-90" aria-label="Mes anterior">
+              <span class="material-symbols-outlined text-base">chevron_left</span>
+            </button>
+            <button id="btn-cal-next" class="w-7 h-7 rounded-lg bg-surface-container-high border border-outline-variant flex items-center justify-center text-on-surface active:scale-90" aria-label="Mes siguiente">
+              <span class="material-symbols-outlined text-base">chevron_right</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-7 gap-1 text-center text-[9px] font-headline font-bold text-on-surface-variant/70 uppercase">
+          <span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span>
+        </div>
+
+        <div class="grid grid-cols-7 gap-1">
+          ${cells.join('')}
+        </div>
+
+        ${selectedDateKey ? `
+          <div class="flex items-center justify-between pt-2 border-t border-outline-variant/30 text-[10px]">
+            <span class="text-primary-container font-bold">Mostrando fecha: ${selectedDateKey}</span>
+            <button id="btn-cal-clear-day" class="text-on-surface-variant hover:text-white font-headline font-black uppercase flex items-center gap-0.5 active:scale-95">
+              <span>Ver todos</span>
+              <span class="material-symbols-outlined text-sm">close</span>
+            </button>
+          </div>
+        ` : ''}
+      </section>
+    `;
+  }
 
   function getFilteredHistory() {
-    if (filterType === 'TODOS') return history;
-    return history.filter(h => h.type.toUpperCase() === filterType);
+    return history.filter(h => {
+      if (filterType !== 'TODOS' && h.type.toUpperCase() !== filterType) return false;
+      if (selectedDateKey && toLocalDateKey(h.date) !== selectedDateKey) return false;
+      return true;
+    });
   }
 
   function render() {
+    const dayMap = buildWorkoutDayMap();
     const filtered = getFilteredHistory();
     const totalWorkouts = history.length;
     const totalSeconds = history.reduce((acc, h) => acc + (h.durationSeconds || 0), 0);
@@ -66,6 +177,9 @@ export function renderHistory(container, navigate) {
               <span class="font-headline text-xl font-black text-amber-400 tabular-nums mt-0.5 block">${totalCalories}</span>
             </div>
           </section>
+
+          <!-- Training Calendar -->
+          ${renderCalendar(dayMap)}
 
           <!-- Type Filter Buttons -->
           <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-1 shrink-0 min-h-[42px]">
@@ -175,8 +289,45 @@ export function renderHistory(container, navigate) {
       if (confirmed) {
         storage.clearHistory();
         history = [];
+        selectedDateKey = null;
         render();
       }
+    });
+
+    // Calendar navigation & day selection
+    document.getElementById('btn-cal-prev')?.addEventListener('click', () => {
+      hapticTap();
+      calMonth--;
+      if (calMonth < 0) {
+        calMonth = 11;
+        calYear--;
+      }
+      render();
+    });
+
+    document.getElementById('btn-cal-next')?.addEventListener('click', () => {
+      hapticTap();
+      calMonth++;
+      if (calMonth > 11) {
+        calMonth = 0;
+        calYear++;
+      }
+      render();
+    });
+
+    document.getElementById('btn-cal-clear-day')?.addEventListener('click', () => {
+      hapticTap();
+      selectedDateKey = null;
+      render();
+    });
+
+    container.querySelectorAll('.btn-cal-day').forEach(btn => {
+      btn.addEventListener('click', () => {
+        hapticTap();
+        const key = btn.getAttribute('data-cal-day');
+        selectedDateKey = (selectedDateKey === key) ? null : key;
+        render();
+      });
     });
 
     container.querySelectorAll('.btn-filter-type').forEach(btn => {

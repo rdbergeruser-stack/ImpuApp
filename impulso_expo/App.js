@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect } from 'react';
-import { StyleSheet, View, StatusBar, Platform, LogBox, Text, AppState } from 'react-native';
+import { StyleSheet, View, StatusBar, Platform, LogBox, Text, AppState, Share } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { useKeepAwake } from 'expo-keep-awake';
@@ -430,7 +430,17 @@ export default function App() {
         } catch (err) {}
       }
 
-      // 5. CONSOLE ERRORS
+      // 5. NATIVE SHARE FOR JSON BACKUP EXPORT
+      else if (data.type === 'BACKUP_SHARE') {
+        try {
+          Share.share({
+            title: data.title || 'Respaldo ImpuApp (JSON)',
+            message: data.content || ''
+          }).catch(err => console.warn('Share error:', err));
+        } catch (err) {}
+      }
+
+      // 6. CONSOLE ERRORS
       else if (data.type === 'LOG_ERROR') {
         console.warn('WebApp Error:', data.message);
       }

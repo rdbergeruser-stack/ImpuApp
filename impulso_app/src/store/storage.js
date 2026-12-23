@@ -500,6 +500,83 @@ class StorageService {
     }
   }
 
+  exportBackup() {
+    return {
+      app: 'ImpuApp',
+      version: '1.1.0',
+      exportedAt: new Date().toISOString(),
+      data: {
+        settings: this.getSettings(),
+        tabata: this.getTabataPresets(),
+        runner: this.getRunnerPresets(),
+        gym: this.getGymRoutines(),
+        history: this.getRawHistory(),
+        weightLogs: this.getWeightLogs()
+      }
+    };
+  }
+
+  importBackup(rawInput) {
+    let parsed = rawInput;
+    if (typeof rawInput === 'string') {
+      parsed = JSON.parse(rawInput.trim());
+    }
+    if (!parsed || typeof parsed !== 'object' || !parsed.data || typeof parsed.data !== 'object') {
+      throw new Error('El formato del respaldo JSON no es válido para ImpuApp.');
+    }
+
+    const d = parsed.data;
+    const hasAny = d.settings || Array.isArray(d.tabata) || Array.isArray(d.runner) || Array.isArray(d.gym) || Array.isArray(d.history) || Array.isArray(d.weightLogs);
+    if (!hasAny) {
+      throw new Error('El archivo de respaldo no contiene datos reconocibles de ImpuApp.');
+    }
+
+    const syncKey = (key, val) => {
+      const str = JSON.stringify(val);
+      localStorage.setItem(key, str);
+      if (typeof window !== 'undefined' && window.ReactNativeWebView) {
+        try {
+          window.ReactNativeWebView.postMessage(JSON.stringify({
+            type: 'STORAGE_SAVE',
+            key,
+            value: str
+          }));
+        } catch (e) {}
+      }
+    };
+
+    if (d.settings && typeof d.settings === 'object') {
+      const mergedSettings = { ...DEFAULT_SETTINGS, ...d.settings, hasCompletedOnboarding: true };
+      syncKey(KEYS.SETTINGS, mergedSettings);
+    }
+    if (Array.isArray(d.tabata) && d.tabata.length > 0) syncKey(KEYS.TABATA, d.tabata);
+    if (Array.isArray(d.runner) && d.runner.length > 0) syncKey(KEYS.RUNNER, d.runner);
+    if (Array.isArray(d.gym) && d.gym.length > 0) syncKey(KEYS.GYM, d.gym);
+    if (Array.isArray(d.history)) syncKey(KEYS.HISTORY, d.history);
+    if (Array.isArray(d.weightLogs)) syncKey(KEYS.WEIGHT_LOGS, d.weightLogs);
+
+    this._cache = {
+      settings: null,
+      tabata: null,
+      runner: null,
+      gym: null,
+      history: null,
+      weightLogs: null,
+      smartbandStats: null
+    };
+
+    const newSettings = this.getSettings();
+    this.applyTheme(newSettings);
+
+    return {
+      tabataCount: this.getTabataPresets().length,
+      runnerCount: this.getRunnerPresets().length,
+      gymCount: this.getGymRoutines().length,
+      historyCount: this.getRawHistory().length,
+      weightCount: this.getWeightLogs().length
+    };
+  }
+
   resetAllData() {
     this._cache = {
       settings: null,
