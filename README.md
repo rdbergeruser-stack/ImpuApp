@@ -18,8 +18,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/rdbergeruser-stack/ImpuApp/releases/download/v1.1.0/impuapp-v1.1.0.apk">
-    <img src="https://img.shields.io/badge/📲_DESCARGAR_APK-impuapp--v1.1.0.apk-00ff66?style=for-the-badge&logo=android&logoColor=black" alt="Descargar impuapp-v1.1.0.apk" />
+  <a href="https://github.com/rdbergeruser-stack/ImpuApp/releases/download/v1.1.1/impuapp-v1.1.1.apk">
+    <img src="https://img.shields.io/badge/📲_DESCARGAR_APK-impuapp--v1.1.1.apk-00ff66?style=for-the-badge&logo=android&logoColor=black" alt="Descargar impuapp-v1.1.1.apk" />
   </a>
   &nbsp;
   <a href="https://apkpure.com/p/com.rdberger.impuapp">
@@ -56,7 +56,7 @@
 - **Onboarding de bienvenida**: Configuración inicial para ingresar nombre/apodo, edad, altura, peso y nivel atlético.
 - **Calendario visual de entrenamiento**: Vista mensual interactiva en el Historial con los días entrenados marcados en verde neón y filtro rápido por fecha.
 - **Registro de peso corporal**: Seguimiento de peso con curva de evolución y meta personal.
-- **Exportar / Importar Backup (JSON)**: Respaldo completo 100% offline de tus rutinas, configuraciones, historial y peso para migrar de celular sin perder tus datos.
+- **Copia de seguridad nativa (`.impu`)**: Guardá y restaurá un archivo real `.impu` 100% offline (directo a WhatsApp, Drive o correo) para cambiar de celular sin perder tus rutinas, historial ni registros de peso.
 
 ### 🎨 5. Personalización Estética Kinetic & Neón
 - **Modos de fondo**: Negro OLED puro (máximo ahorro de batería), Slate y Modo Claro.
