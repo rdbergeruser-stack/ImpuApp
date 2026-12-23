@@ -168,28 +168,28 @@ export function renderProfile(container, navigate) {
                 </div>
               </section>
 
-              <!-- Respaldo de Datos (Exportar / Importar JSON) -->
+              <!-- Copia de Seguridad (.impu) -->
               <section class="bg-surface-container rounded-2xl p-4 border border-outline-variant flex flex-col gap-2.5 shadow-sm">
                 <div class="flex items-center justify-between">
                   <span class="text-[10px] text-on-surface-variant font-headline font-bold tracking-widest uppercase">
-                    RESPALDO DE DATOS (BACKUP JSON)
+                    COPIA DE SEGURIDAD (.IMPU)
                   </span>
                   <span class="text-[9px] text-primary-container font-bold uppercase">100% OFFLINE</span>
                 </div>
                 <p class="text-[11px] text-on-surface-variant leading-snug">
-                  Guarda o restaura tus rutinas, historial de entrenamientos y registros de peso al cambiar de teléfono.
+                  Guardá tus rutinas, historial y peso en un archivo .impu para enviarlo a WhatsApp, Drive o restaurarlo en otro celular.
                 </p>
                 <div class="grid grid-cols-2 gap-2 pt-1">
                   <button id="btn-export-backup" class="py-3 px-3 rounded-xl bg-surface-container-high border border-primary-container/50 hover:border-primary-container text-primary-container font-headline text-[11px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 active:scale-95 transition-all">
-                    <span class="material-symbols-outlined text-base">upload</span>
-                    <span>EXPORTAR</span>
+                    <span class="material-symbols-outlined text-base">upload_file</span>
+                    <span>GUARDAR COPIA</span>
                   </button>
                   <button id="btn-import-backup" class="py-3 px-3 rounded-xl bg-surface-container-high border border-outline-variant hover:border-primary-container text-on-surface font-headline text-[11px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 active:scale-95 transition-all">
-                    <span class="material-symbols-outlined text-base">download</span>
-                    <span>IMPORTAR</span>
+                    <span class="material-symbols-outlined text-base">folder_open</span>
+                    <span>RESTAURAR</span>
                   </button>
                 </div>
-                <input id="input-import-backup-file" type="file" accept=".json,application/json,text/plain" class="hidden" />
+                <input id="input-import-backup-file" type="file" accept=".impu,.json,application/octet-stream,application/json" class="hidden" />
               </section>
 
               <!-- Botones de Gestión de Datos -->
@@ -339,29 +339,71 @@ export function renderProfile(container, navigate) {
       navigate('weight-tracker');
     });
 
-    // Exportar Respaldo JSON
+    // Helper para aplicar una copia de seguridad (.impu o .json) con confirmación previa
+    const processBackupContent = async (rawContent, fileName) => {
+      try {
+        const parsed = typeof rawContent === 'string' ? JSON.parse(rawContent) : rawContent;
+        if (!parsed || typeof parsed !== 'object' || !parsed.data) {
+          throw new Error('El archivo seleccionado no es una copia de seguridad válida de ImpuApp.');
+        }
+
+        const confirmed = await showConfirmModal({
+          title: 'Restaurar Copia de Seguridad',
+          message: `¿Deseas restaurar el archivo "${fileName || 'backup.impu'}"? Se reemplazarán tus rutinas, historial y pesajes actuales con los datos de esta copia.`,
+          confirmText: 'Sí, restaurar',
+          cancelText: 'Cancelar',
+          icon: 'restore'
+        });
+        if (!confirmed) return;
+
+        const summary = storage.importBackup(parsed);
+        await showAlertModal({
+          title: '¡Copia Restaurada!',
+          message: `Se restauraron ${summary.gymCount} rutinas de Gym, ${summary.tabataCount} Tabatas, ${summary.runnerCount} Runner, ${summary.historyCount} sesiones y ${summary.weightCount} registros de peso.`,
+          type: 'success'
+        });
+        settings = storage.getSettings();
+        history = storage.getHistory();
+        render();
+      } catch (err) {
+        await showAlertModal({
+          title: 'Archivo Inválido',
+          message: err.message || 'No se pudo leer el archivo .impu seleccionado.',
+          type: 'error'
+        });
+      }
+    };
+
+    // Exportar Copia de Seguridad (.impu)
     document.getElementById('btn-export-backup')?.addEventListener('click', async () => {
       hapticTap();
       try {
         const backupObj = storage.exportBackup();
-        const jsonStr = JSON.stringify(backupObj, null, 2);
+        const payloadStr = JSON.stringify(backupObj);
         const dateTag = new Date().toISOString().slice(0, 10);
-        const fileName = `impuapp-backup-${dateTag}.json`;
+        const fileName = `ImpuApp_Backup_${dateTag}.impu`;
 
         if (typeof window !== 'undefined' && window.ReactNativeWebView) {
+          const onExported = async (ev) => {
+            window.removeEventListener('nativeBackupExported', onExported);
+            const detail = ev?.detail || {};
+            if (!detail.ok && detail.error) {
+              await showAlertModal({
+                title: 'Error al Guardar',
+                message: detail.error,
+                type: 'error'
+              });
+            }
+          };
+          window.addEventListener('nativeBackupExported', onExported);
+
           window.ReactNativeWebView.postMessage(JSON.stringify({
-            type: 'BACKUP_SHARE',
-            title: fileName,
-            content: jsonStr
+            type: 'BACKUP_EXPORT_FILE',
+            fileName,
+            content: payloadStr
           }));
-          try { await navigator.clipboard?.writeText(jsonStr); } catch (e) {}
-          await showAlertModal({
-            title: 'Respaldo Listo',
-            message: 'Se abrió el menú de compartir de Android para que guardes tu respaldo en Drive, Notas, WhatsApp o correo.',
-            type: 'success'
-          });
         } else {
-          const blob = new Blob([jsonStr], { type: 'application/json' });
+          const blob = new Blob([payloadStr], { type: 'application/octet-stream' });
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;
@@ -371,105 +413,43 @@ export function renderProfile(container, navigate) {
           a.remove();
           URL.revokeObjectURL(url);
           await showAlertModal({
-            title: 'Respaldo Exportado',
+            title: 'Copia Guardada',
             message: `Se descargó el archivo ${fileName} con todas tus rutinas, historial y pesajes.`,
             type: 'success'
           });
         }
       } catch (err) {
         await showAlertModal({
-          title: 'Error al Exportar',
+          title: 'Error al Guardar',
           message: err.message || 'No se pudo generar el archivo de respaldo.',
           type: 'error'
         });
       }
     });
 
-    // Importar Respaldo JSON (archivo o pegado directo en modal integrado)
-    const openImportModal = () => {
-      const existing = document.getElementById('impuapp-import-modal');
-      if (existing) existing.remove();
-
-      const overlay = document.createElement('div');
-      overlay.id = 'impuapp-import-modal';
-      overlay.className = 'fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in select-none';
-      overlay.innerHTML = `
-        <div class="w-full max-w-sm bg-surface-container border border-outline-variant rounded-3xl p-5 shadow-2xl flex flex-col gap-3.5 text-on-surface">
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl bg-surface-container-high border border-primary-container/40 flex items-center justify-center text-primary-container shrink-0">
-              <span class="material-symbols-outlined text-xl">download</span>
-            </div>
-            <div class="flex-1 min-w-0">
-              <h3 class="font-headline text-sm font-black uppercase text-white tracking-wide">Importar Respaldo JSON</h3>
-              <p class="text-[11px] text-on-surface-variant">Elegí un archivo .json o pegá el texto del respaldo</p>
-            </div>
-          </div>
-
-          <button id="btn-modal-pick-file" class="w-full py-2.5 px-3 rounded-xl bg-surface-container-high border border-primary-container/50 text-primary-container font-headline text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 active:scale-95 transition-all">
-            <span class="material-symbols-outlined text-base">folder_open</span>
-            <span>ELEGIR ARCHIVO .JSON</span>
-          </button>
-
-          <textarea id="textarea-import-json" rows="5" placeholder='O pegá aquí el contenido JSON de tu respaldo ({"app":"ImpuApp",...})' class="w-full bg-surface-container-low border border-outline-variant rounded-xl p-3 text-[11px] font-mono text-primary placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary-container resize-none select-text"></textarea>
-
-          <div class="flex gap-2">
-            <button id="btn-modal-cancel-import" class="flex-1 h-11 rounded-xl bg-surface-container-high border border-outline-variant text-on-surface font-headline text-xs font-bold uppercase active:scale-95 transition-all">
-              Cancelar
-            </button>
-            <button id="btn-modal-apply-import" class="flex-1 h-11 rounded-xl bg-primary-container text-on-primary font-headline text-xs font-black uppercase active:scale-95 transition-all">
-              Restaurar
-            </button>
-          </div>
-        </div>
-      `;
-      document.body.appendChild(overlay);
-
-      const closeModal = () => overlay.remove();
-      overlay.querySelector('#btn-modal-cancel-import')?.addEventListener('click', () => {
-        hapticTap();
-        closeModal();
-      });
-
-      overlay.querySelector('#btn-modal-pick-file')?.addEventListener('click', () => {
-        hapticTap();
-        document.getElementById('input-import-backup-file')?.click();
-      });
-
-      overlay.querySelector('#btn-modal-apply-import')?.addEventListener('click', async () => {
-        hapticTap();
-        const raw = overlay.querySelector('#textarea-import-json')?.value?.trim();
-        if (!raw) {
-          await showAlertModal({
-            title: 'Sin Datos',
-            message: 'Elegí un archivo .json o pegá el contenido del respaldo antes de restaurar.',
-            type: 'warning'
-          });
-          return;
-        }
-        try {
-          const summary = storage.importBackup(raw);
-          closeModal();
-          await showAlertModal({
-            title: '¡Respaldo Restaurado!',
-            message: `Se restauraron ${summary.gymCount} rutinas de Gym, ${summary.tabataCount} Tabatas, ${summary.runnerCount} Runner, ${summary.historyCount} sesiones y ${summary.weightCount} registros de peso.`,
-            type: 'success'
-          });
-          settings = storage.getSettings();
-          history = storage.getHistory();
-          render();
-        } catch (err) {
-          await showAlertModal({
-            title: 'Respaldo Inválido',
-            message: err.message || 'El texto ingresado no es un respaldo JSON válido de ImpuApp.',
-            type: 'error'
-          });
-        }
-      });
-    };
-
+    // Restaurar Copia de Seguridad (.impu) — selector nativo de archivos en Android o input file en Web
     document.getElementById('btn-import-backup')?.addEventListener('click', () => {
       hapticTap();
-      openImportModal();
+      if (typeof window !== 'undefined' && window.ReactNativeWebView) {
+        const onPicked = async (ev) => {
+          window.removeEventListener('nativeBackupPicked', onPicked);
+          const detail = ev?.detail || {};
+          if (detail.canceled) return;
+          if (!detail.ok) {
+            await showAlertModal({
+              title: 'Error al Abrir Archivo',
+              message: detail.error || 'No se pudo leer el archivo seleccionado.',
+              type: 'error'
+            });
+            return;
+          }
+          await processBackupContent(detail.content, detail.fileName);
+        };
+        window.addEventListener('nativeBackupPicked', onPicked);
+        window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'BACKUP_IMPORT_FILE' }));
+      } else {
+        document.getElementById('input-import-backup-file')?.click();
+      }
     });
 
     document.getElementById('input-import-backup-file')?.addEventListener('change', async (e) => {
@@ -477,20 +457,11 @@ export function renderProfile(container, navigate) {
       if (!file) return;
       try {
         const text = await file.text();
-        const summary = storage.importBackup(text);
-        document.getElementById('impuapp-import-modal')?.remove();
-        await showAlertModal({
-          title: '¡Respaldo Restaurado!',
-          message: `Se restauraron ${summary.gymCount} rutinas de Gym, ${summary.tabataCount} Tabatas, ${summary.runnerCount} Runner, ${summary.historyCount} sesiones y ${summary.weightCount} registros de peso.`,
-          type: 'success'
-        });
-        settings = storage.getSettings();
-        history = storage.getHistory();
-        render();
+        await processBackupContent(text, file.name);
       } catch (err) {
         await showAlertModal({
-          title: 'Error al Importar',
-          message: err.message || 'No se pudo leer el archivo JSON seleccionado.',
+          title: 'Error al Restaurar',
+          message: err.message || 'No se pudo leer el archivo seleccionado.',
           type: 'error'
         });
       } finally {

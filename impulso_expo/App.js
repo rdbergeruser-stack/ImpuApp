@@ -1,11 +1,14 @@
 import React, { useRef, useState, useEffect } from 'react';
-import { StyleSheet, View, StatusBar, Platform, LogBox, Text, AppState, Share } from 'react-native';
+import { StyleSheet, View, StatusBar, Platform, LogBox, Text, AppState } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { useKeepAwake } from 'expo-keep-awake';
 import * as Haptics from 'expo-haptics';
 import * as Speech from 'expo-speech';
 import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
+import { File, Paths } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
+import * as DocumentPicker from 'expo-document-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { APP_HTML } from './appHtml.js';
 
@@ -430,14 +433,71 @@ export default function App() {
         } catch (err) {}
       }
 
-      // 5. NATIVE SHARE FOR JSON BACKUP EXPORT
-      else if (data.type === 'BACKUP_SHARE') {
+      // 5. NATIVE .IMPU BACKUP FILE EXPORT & IMPORT
+      else if (data.type === 'BACKUP_EXPORT_FILE') {
         try {
-          Share.share({
-            title: data.title || 'Respaldo ImpuApp (JSON)',
-            message: data.content || ''
-          }).catch(err => console.warn('Share error:', err));
-        } catch (err) {}
+          const safeName = (data.fileName || 'ImpuApp_Backup.impu').replace(/[^a-zA-Z0-9._-]/g, '_');
+          const backupFile = new File(Paths.cache, safeName);
+          if (backupFile.exists) {
+            try { backupFile.delete(); } catch (e) {}
+          }
+          backupFile.create({ overwrite: true });
+          backupFile.write(data.content || '');
+
+          const canShare = await Sharing.isAvailableAsync();
+          if (!canShare) {
+            throw new Error('La función de compartir archivos no está disponible en este dispositivo.');
+          }
+
+          await Sharing.shareAsync(backupFile.uri, {
+            mimeType: 'application/octet-stream',
+            dialogTitle: 'Guardar copia de seguridad (.impu)',
+            UTI: 'public.data',
+          });
+
+          webViewRef.current?.injectJavaScript(`
+            try {
+              window.dispatchEvent(new CustomEvent('nativeBackupExported', { detail: { ok: true, fileName: ${JSON.stringify(safeName)} } }));
+            } catch(e) {}
+          `);
+        } catch (err) {
+          webViewRef.current?.injectJavaScript(`
+            try {
+              window.dispatchEvent(new CustomEvent('nativeBackupExported', { detail: { ok: false, error: ${JSON.stringify(err?.message || 'No se pudo exportar la copia de seguridad.')} } }));
+            } catch(e) {}
+          `);
+        }
+      } else if (data.type === 'BACKUP_IMPORT_FILE') {
+        try {
+          const res = await DocumentPicker.getDocumentAsync({
+            type: '*/*',
+            copyToCacheDirectory: true,
+            multiple: false,
+          });
+
+          if (res.canceled || !res.assets || res.assets.length === 0) {
+            webViewRef.current?.injectJavaScript(`
+              try {
+                window.dispatchEvent(new CustomEvent('nativeBackupPicked', { detail: { canceled: true } }));
+              } catch(e) {}
+            `);
+          } else {
+            const picked = res.assets[0];
+            const pickedFile = new File(picked.uri);
+            const content = await pickedFile.text();
+            webViewRef.current?.injectJavaScript(`
+              try {
+                window.dispatchEvent(new CustomEvent('nativeBackupPicked', { detail: { ok: true, fileName: ${JSON.stringify(picked.name || 'backup.impu')}, content: ${JSON.stringify(content)} } }));
+              } catch(e) {}
+            `);
+          }
+        } catch (err) {
+          webViewRef.current?.injectJavaScript(`
+            try {
+              window.dispatchEvent(new CustomEvent('nativeBackupPicked', { detail: { ok: false, error: ${JSON.stringify(err?.message || 'No se pudo leer el archivo seleccionado.')} } }));
+            } catch(e) {}
+          `);
+        }
       }
 
       // 6. CONSOLE ERRORS
