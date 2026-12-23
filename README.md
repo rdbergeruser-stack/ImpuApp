@@ -18,12 +18,16 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/rdbergeruser-stack/ImpuApp/releases/download/v1.0.19/impuapp-v1.0.19.apk">
-    <img src="https://img.shields.io/badge/📲_DESCARGAR_APK-impuapp--v1.0.19.apk-00ff66?style=for-the-badge&logo=android&logoColor=black" alt="Descargar impuapp-v1.0.19.apk" />
+  <a href="https://github.com/rdbergeruser-stack/ImpuApp/releases/download/v1.1.0/impuapp-v1.1.0.apk">
+    <img src="https://img.shields.io/badge/📲_DESCARGAR_APK-impuapp--v1.1.0.apk-00ff66?style=for-the-badge&logo=android&logoColor=black" alt="Descargar impuapp-v1.1.0.apk" />
   </a>
   &nbsp;
   <a href="https://apkpure.com/p/com.rdberger.impuapp">
     <img src="https://img.shields.io/badge/DISPONIBLE_EN-APKPure-24cd77?style=for-the-badge&logo=android&logoColor=white" alt="Descargar ImpuApp en APKPure" />
+  </a>
+  &nbsp;
+  <a href="https://rdbergeruser-stack.github.io/ImpuApp/">
+    <img src="https://img.shields.io/badge/🌐_WEB_OFICIAL-ImpuApp-0a1912?style=for-the-badge&logo=githubpages&logoColor=00ff66" alt="Web Oficial ImpuApp" />
   </a>
 </p>
 
@@ -48,10 +52,11 @@
 - **Temporizador de descanso automático**: Conteo regresivo configurable entre series.
 - **Cálculo de volumen total**: Sumatoria automática de kilogramos levantados en cada sesión.
 
-### 📊 4. Perfil de Atleta & Métricas
+### 📊 4. Perfil de Atleta, Calendario & Respaldo Local
 - **Onboarding de bienvenida**: Configuración inicial para ingresar nombre/apodo, edad, altura, peso y nivel atlético.
-- **Historial de sesiones**: Registro de tiempo total, calorías estimadas y volumen acumulado.
-- **Botón de reinicio rápido**: Posibilidad de reiniciar estadísticas o restaurar valores de fábrica con un solo toque.
+- **Calendario visual de entrenamiento**: Vista mensual interactiva en el Historial con los días entrenados marcados en verde neón y filtro rápido por fecha.
+- **Registro de peso corporal**: Seguimiento de peso con curva de evolución y meta personal.
+- **Exportar / Importar Backup (JSON)**: Respaldo completo 100% offline de tus rutinas, configuraciones, historial y peso para migrar de celular sin perder tus datos.
 
 ### 🎨 5. Personalización Estética Kinetic & Neón
 - **Modos de fondo**: Negro OLED puro (máximo ahorro de batería), Slate y Modo Claro.
